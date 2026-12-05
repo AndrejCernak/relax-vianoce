@@ -45,7 +45,6 @@ export default async function ThankYou({ searchParams }: { searchParams: Promise
                 {deal ? "Termín si rezervujete" : "Obdarovaná si termín rezervuje"} na <a href={salon.bookingUrl}>Visblee</a> alebo na
                 čísle <a href={salon.phoneHref}>{salon.phone}</a> a {deal ? "uvediete" : "uvedie"} kód z poukážky.
               </p>
-              {!deal && <p>Tlačenú poukážku v darčekovej obálke vám radi pripravíme v salóne.</p>}
             </div>
             <PurchaseTracker
               eventId={purchaseEventId(session.id)}

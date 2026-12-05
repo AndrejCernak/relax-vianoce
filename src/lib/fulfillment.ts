@@ -95,9 +95,6 @@ export async function fulfillCheckout(sessionId: string) {
         ticket: { label, name: productName, value: unitLabel, recipient, codes, validUntil },
         notes: [
           ...(product?.bonus ? [{ icon: "&#127873;", title: "Darček zadarmo k poukážke", html: esc(product.bonus), tone: "blush" as const }] : []),
-          ...(deal
-            ? []
-            : [{ icon: "&#9993;&#65039;", title: "Vytlačená v darčekovej obálke", html: "Zastavte sa v salóne a poukážku vám pripravíme v obálke zadarmo." }]),
         ],
         steps: [
           deal ? "Uložte si PDF alebo si ho vytlačte." : "Vytlačte PDF alebo ho pošlite obdarovanej osobe.",

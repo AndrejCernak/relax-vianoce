@@ -126,7 +126,7 @@ export default function Home() {
               </li>
             ))}
           </ol>
-          <p className="xs-sec__note">Poukážku vymeníme za inú službu. Vytlačenú v darčekovej obálke ju dostanete v salóne zadarmo.</p>
+          <p className="xs-sec__note">Poukážku vymeníme za inú službu.</p>
         </section>
 
         <section className="xs-sec">
