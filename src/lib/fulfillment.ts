@@ -5,6 +5,7 @@ import { getProduct, formatEur, isDeal } from "./products";
 import { appId, blackFriday, salon, siteUrl, voucherValidUntil } from "./config";
 import { renderVouchersPdf, voucherCode, type VoucherInfo } from "./voucher";
 import { sendEmail, esc } from "./email";
+import { customerEmail, salonEmail } from "./email-template";
 import { sendCapi, capiAllowed, buildFbc } from "./meta-capi";
 
 export const purchaseEventId = (sessionId: string) => `purchase_${sessionId}`;
@@ -76,39 +77,54 @@ export async function fulfillCheckout(sessionId: string) {
 
   // 3) E-mail zákazníkovi
   if (customer?.email) {
+    const first = customer.name ? customer.name.split(" ")[0] : "";
+    const link = `<a href="${salon.bookingUrl}" style="color:#8C2F4B;font-weight:bold;text-decoration:none">visblee.sk/charlie-centrum</a>`;
+    const phone = `<a href="${salon.phoneHref}" style="color:#8C2F4B;font-weight:bold;text-decoration:none">${salon.phone}</a>`;
     await sendEmail({
       to: [{ email: customer.email, name: customer.name ?? undefined }],
       subject: qty > 1 ? `Vaše poukážky (${qty} ks): ${productName} – ${salon.name}` : `Vaša ${deal ? label : "darčeková poukážka"} – ${salon.name}`,
       replyTo: process.env.SALON_NOTIFY_EMAIL || undefined,
       attachments: [{ name: fileName, content: pdf }],
-      html: `
-        <div style="font-family:Arial,sans-serif;color:#2B1E2F;line-height:1.55;max-width:560px">
-          <p>Dobrý deň${customer.name ? ` ${esc(customer.name.split(" ")[0])}` : ""},</p>
-          <p>ďakujeme za nákup. V prílohe je ${qty > 1 ? "vašich " + qty + " poukážok" : "vaša poukážka"} <b>${esc(productName)}</b> v PDF. Môžete ju vytlačiť alebo poslať ďalej.</p>
-          <p><b>Kód:</b> ${codes.map(esc).join(", ")}<br/>
-          <b>Platí do:</b> ${esc(validUntil)}</p>
-          <p>${deal ? "Termín si rezervujete" : "Termín si obdarovaná osoba rezervuje"} na <a href="${salon.bookingUrl}">visblee.sk/charlie-centrum</a> alebo na čísle ${salon.phone} a ${deal ? "uvediete" : "uvedie"} kód poukážky.</p>
-          ${deal ? "" : "<p>Ak chcete poukážku vytlačenú v darčekovej obálke, zastavte sa v salóne. Pripravíme vám ju zadarmo.</p>"}
-          ${invoiceUrl ? `<p>Faktúru si môžete stiahnuť tu: <a href="${esc(invoiceUrl)}">${esc(invoiceLabel)}</a></p>` : ""}
-          <p>Tešíme sa,<br/>tím ${esc(salon.fullName)}<br/>${esc(salon.address)}</p>
-        </div>`,
+      html: customerEmail({
+        preheader: `${productName}: ${qty > 1 ? "poukážky sú" : "poukážka je"} v prílohe v PDF. Kód ${codes[0]}.`,
+        title: deal ? "Vaša poukážka je pripravená" : "Váš darček je pripravený",
+        kicker: "Ďakujeme za nákup",
+        wish: deal ? "Krásne sviatky" : "Veselé Vianoce",
+        greeting: `Dobrý deň${first ? ` ${esc(first)}` : ""},`,
+        intro: `v prílohe je ${qty > 1 ? `vašich ${qty} poukážok` : "vaša poukážka"} v PDF. Môžete ${qty > 1 ? "ich" : "ju"} vytlačiť alebo poslať ďalej, napríklad priamo pod stromček.`,
+        ticket: { label, name: productName, value: unitLabel, recipient, codes, validUntil },
+        notes: [
+          ...(product?.bonus ? [{ icon: "&#127873;", title: "Darček zadarmo k poukážke", html: esc(product.bonus), tone: "blush" as const }] : []),
+          ...(deal
+            ? []
+            : [{ icon: "&#9993;&#65039;", title: "Vytlačená v darčekovej obálke", html: "Zastavte sa v salóne a poukážku vám pripravíme v obálke zadarmo." }]),
+        ],
+        steps: [
+          deal ? "Uložte si PDF alebo si ho vytlačte." : "Vytlačte PDF alebo ho pošlite obdarovanej osobe.",
+          `${deal ? "Termín si rezervujete" : "Obdarovaná osoba si termín rezervuje"} na ${link} alebo na čísle ${phone}.`,
+          "Pri rezervácii alebo v salóne stačí uviesť kód poukážky.",
+        ],
+        cta: { href: salon.bookingUrl, label: "Rezervovať termín" },
+        invoice: invoiceUrl ? { url: invoiceUrl, label: invoiceLabel } : null,
+      }),
     });
   }
 
   // 4) Upozornenie pre salón
   if (process.env.SALON_NOTIFY_EMAIL) {
+    const rows: [string, string][] = [
+      ["Balík", `<b>${esc(productName)}</b> × ${qty}`],
+      ["Kódy", `<span style="font-family:Menlo,Consolas,monospace">${codes.map(esc).join("<br/>")}</span>`],
+      ["Kupujúci", `${esc(customer?.name ?? "")}<br/>${esc(customer?.email ?? "")}<br/>${esc(customer?.phone ?? "")}`],
+      ["Obdarovaný", esc(recipient ?? "neuvedené")],
+      ["Stripe", `<span style="font-size:12px;word-break:break-all">${esc(s.id)}</span>`],
+    ];
+    if (invoiceUrl) rows.push(["Faktúra", `<a href="${esc(invoiceUrl)}" style="color:#8C2F4B">${esc(invoiceLabel)}</a>`]);
     await sendEmail({
       to: [{ email: process.env.SALON_NOTIFY_EMAIL }],
       subject: `Nový predaj: ${productName} (${formatEur(s.amount_total ?? 0)})`,
       attachments: [{ name: fileName, content: pdf }],
-      html: `
-        <div style="font-family:Arial,sans-serif;color:#2B1E2F;line-height:1.55">
-          <p><b>${esc(productName)}</b> × ${qty}, spolu <b>${formatEur(s.amount_total ?? 0)}</b></p>
-          <p>Kódy: ${codes.map(esc).join(", ")}</p>
-          <p>Kupujúci: ${esc(customer?.name ?? "")}, ${esc(customer?.email ?? "")}, ${esc(customer?.phone ?? "")}<br/>
-          Obdarovaný: ${esc(recipient ?? "neuvedené")}</p>
-          <p>Stripe: ${esc(s.id)}${invoiceUrl ? `<br/><a href="${esc(invoiceUrl)}">${esc(invoiceLabel)}</a>` : ""}</p>
-        </div>`,
+      html: salonEmail({ title: productName, amount: formatEur(s.amount_total ?? 0), rows }),
     });
   }
 
