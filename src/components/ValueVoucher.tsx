@@ -7,7 +7,7 @@ import { Snowflake } from "./Decor";
 import type { Product } from "@/lib/products";
 import { formatEur } from "@/lib/products";
 
-/** Hodnotová poukážka s výberom sumy 20 / 50 / 100 €. */
+/** Hodnotová poukážka s výberom sumy 30 / 50 €. */
 export default function ValueVoucher({ options }: { options: Product[] }) {
   const [selected, setSelected] = useState(options[1] ?? options[0]);
   return (

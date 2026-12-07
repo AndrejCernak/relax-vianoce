@@ -1,16 +1,21 @@
 import Link from "next/link";
 import "./shop.css";
+import "./premium.css";
 import { ConsentSettingsLink } from "@/components/ConsentBanner";
 import Snowfall from "@/components/Snowfall";
-import Countdown from "@/components/Countdown";
-import XmasShop, { type ShopItem } from "@/components/XmasShop";
-import type { ArtKind } from "@/components/ShopArt";
-import { PhoneIcon, Star } from "@/components/Decor";
-import { groups, products, isAvailable, valueVoucherIds, type Product } from "@/lib/products";
+import BuyButton from "@/components/BuyButton";
+import TrackView from "@/components/TrackView";
+import StickyBuy from "@/components/StickyBuy";
+import ValuePick from "@/components/ValuePick";
+import { PhoneIcon } from "@/components/Decor";
+import { formatEur, isAvailable, products, valueVoucherIds, type Product } from "@/lib/products";
 import { salon, voucherValidUntil } from "@/lib/config";
 
 // Ponuka sa mení podľa dátumu (napr. Nový rok od 27. 12.), preto stránku obnovujeme každú hodinu.
 export const revalidate = 3600;
+
+// Štruktúra ako pri Paradise: hlavný darček na prvej obrazovke, pod ním „Iný rozpočet?“ s vlastnými tlačidlami.
+const BUDGET_IDS = ["maly-ritual", "pansky-restart"];
 
 const reviews = [
   { name: "Monika", text: "Skvelé miesto na oddych po náročnom dni. Personál priateľský a prostredie maximálne uvoľňujúce." },
@@ -20,117 +25,90 @@ const reviews = [
 
 const faqs = [
   {
-    q: "Ako sa poukážka uplatní?",
-    a: `Obdarovaná si rezervuje termín na Visblee alebo na čísle ${salon.phone} a uvedie kód poukážky. Poukážku ukáže v salóne v mobile alebo vytlačenú.`,
+    q: "Dokedy platí a ako si rezervuje termín?",
+    a: `Poukážka platí do ${voucherValidUntil}. Obdarovaná si termín rezervuje na Visblee alebo na čísle ${salon.phone} a uvedie kód poukážky.`,
   },
-  { q: "Dokedy poukážka platí?", a: `Do ${voucherValidUntil}.` },
-  { q: "Čo ak sa jej darček nebude páčiť?", a: "Poukážku vymeníme za inú službu v rovnakej hodnote." },
-  { q: "Je platba bezpečná?", a: "Platba prebieha cez platobnú bránu Stripe. Údaje z vašej karty salón ani my nevidíme." },
-  { q: "Môžem kúpiť viac poukážok naraz?", a: "Áno. Pri platbe zmeníte počet kusov a každá poukážka dostane vlastný kód." },
-  { q: "Potrebujem faktúru na firmu alebo poukážky pre celý tím.", a: `Zavolajte do salónu na ${salon.phone}. Firemné objednávky pripravíme na faktúru.` },
+  { q: "Dá sa poukážka vymeniť?", a: "Áno. Keď sa jej darček nebude hodiť, vymeníme ho za inú službu v rovnakej hodnote." },
+  {
+    q: "Môžem kúpiť viac kusov alebo pre firmu?",
+    a: `Áno. Pri platbe zmeníte počet kusov a každá poukážka dostane vlastný kód. Firemné objednávky na faktúru vybavíme na ${salon.phone}.`,
+  },
+  { q: "Je platba bezpečná?", a: "Platba prebieha cez platobnú bránu Stripe. Údaje z vašej karty salón ani my nevidíme. Faktúra príde e-mailom." },
 ];
 
-const steps = [
-  { title: "Vyberte darček", text: "Ceny sú rovnaké ako v bežnom cenníku salónu." },
-  { title: "Zaplaťte", text: "Kartou, Apple Pay alebo Google Pay." },
-  { title: "Poukážka príde e-mailom", text: "V PDF, hneď po zaplatení. Obdarovaná si termín rezervuje sama." },
-];
+const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
+const duration = (p: Product) => p.duration?.replace("približne ", "cca ");
 
-// Ilustrácia a krátky štítok darčeka na dlaždiciach balíkov.
-const art: Record<string, ArtKind> = {
-  "maly-ritual": "lotus",
-  "hydratacna-bomba": "drop",
-  "pohlad-ktory-zastavi": "lash",
-  "luxusny-ritual": "face",
-  "ziariva-na-sviatky": "sparkle",
-  "pansky-restart": "body",
-  "novy-rok-start": "body",
-};
-const tagFor = (p: Product) =>
-  p.bonus?.startsWith("Parfum Yodeyma") ? "Parfum Yodeyma" : p.bonus?.includes("Vacuslim") ? "Vacuslim zadarmo" : undefined;
-
-const shortName = (p: Product) => p.name.replace("Hodnotová poukážka ", "Poukážka ");
-const meta = (p: Product) => p.duration?.replace("približne ", "cca ").replace(", dá sa rozdeliť na 2 návštevy", "");
-
-function item(p: Product, flag?: string): ShopItem {
-  const value = valueVoucherIds.includes(p.id);
-  return {
-    id: p.id,
-    name: p.name,
-    short: shortName(p),
-    priceCents: p.priceCents,
-    includes: value ? [] : p.includes,
-    bonus: p.bonus,
-    note: p.note,
-    flag,
-    duration: p.duration,
-    stock: p.stock,
-    art: art[p.id],
-    meta: value ? undefined : meta(p),
-    tag: tagFor(p),
-  };
+/** Karta balíka s vlastným tlačidlom (sekcia „Iný rozpočet?“). */
+function PackageCard({ p }: { p: Product }) {
+  const price = formatEur(p.priceCents);
+  return (
+    <TrackView productId={p.id} productName={p.name} priceCents={p.priceCents} className="pl-card">
+      <h3 className="pl-card__name">{p.name}</h3>
+      <ul className="pl-card__list">
+        {p.includes.map((i) => (
+          <li key={i}>{i}</li>
+        ))}
+        {p.bonus && <li className="pl-gift">🎁 + {lower(p.bonus)}{p.bonus.includes("zadarmo") ? "" : " zadarmo"}</li>}
+      </ul>
+      {p.duration && <p className="pl-card__note">Trvanie {duration(p)}</p>}
+      {p.note && <p className="pl-card__note">{p.note}</p>}
+      <div className="pl-card__foot">
+        <span className="pl-card__price">{price}</span>
+        <BuyButton productId={p.id} productName={p.name} priceCents={p.priceCents} label="Kúpiť poukážku" className="pl-buy pl-buy--sm" />
+      </div>
+    </TrackView>
+  );
 }
 
 export default function Home() {
   const now = new Date();
   const visible = products.filter((p) => isAvailable(p, now) && p.group !== "black-friday");
-  const groupTitle = (id: string) => (id === "pre-nu" ? undefined : groups.find((g) => g.id === id)?.title);
-  const heroProduct = visible.find((p) => p.featured);
-  const hero = heroProduct ? item(heroProduct) : undefined;
-  const packages = visible.filter((p) => p !== heroProduct && !valueVoucherIds.includes(p.id)).map((p) => item(p, groupTitle(p.group)));
-  const values = visible.filter((p) => valueVoucherIds.includes(p.id)).map((p) => item(p));
+  const hero = visible.find((p) => p.featured)!;
+  const price = formatEur(hero.priceCents);
+  const budget = BUDGET_IDS.map((id) => visible.find((p) => p.id === id)).filter((p): p is Product => !!p);
+  const more = visible.filter((p) => p !== hero && !BUDGET_IDS.includes(p.id) && !valueVoucherIds.includes(p.id));
+  const values = visible.filter((p) => valueVoucherIds.includes(p.id));
+
+  const heroBuy = (cls = "") => (
+    <BuyButton productId={hero.id} productName={hero.name} priceCents={hero.priceCents} label={`Kúpiť za ${price}`} className={`pl-buy ${cls}`} />
+  );
 
   return (
-    <div className="xs-page">
-      <header className="xs-top">
-        <span className="brand">
-          <Star />
-          Relax Žilina
-        </span>
-        <a className="xs-call" href={salon.phoneHref} aria-label={`Zavolať do salónu ${salon.phone}`}>
-          <PhoneIcon />
-          <span>{salon.phone}</span>
-        </a>
-      </header>
+    <div className="pl-page">
+      {/* 0. Lišta úplne hore */}
+      <p className="pl-topbar">
+        <span aria-hidden="true">🎁</span> Poukážka príde do e-mailu hneď po zaplatení · Platí do {voucherValidUntil}
+      </p>
 
       <main>
-        <section className="xs-intro">
-          <Snowfall className="xs-intro__snow" density={0.5} />
-          <div className="xs-intro__in">
-            <Countdown />
-            <h1>
-              Vianočné poukážky <em>do Relaxu</em>
-            </h1>
-            <p>
-              Vyberte, zaplaťte a poukážka v PDF vám hneď príde do e-mailu. <span aria-hidden="true">★★★★★</span> {salon.rating.score} z 5 na Visblee.
+        {/* 1. Hero: Vianočná krása */}
+        <section className="pl-hero">
+          <Snowfall className="pl-hero__snow" density={0.4} />
+          <TrackView productId={hero.id} productName={hero.name} priceCents={hero.priceCents} className="pl-hero__in">
+            <p className="pl-brand">{salon.name} · najobľúbenejší darček</p>
+            <h1>Darujte jej hodinu a pol, keď sa niekto postará len o ňu.</h1>
+            <p className="pl-hero__sub">
+              <b>{hero.name}</b>: pleť, tvár aj pohľad pripravené na sviatky.
             </p>
-          </div>
+            <ul className="pl-checks">
+              {hero.includes.map((i) => (
+                <li key={i}>{i}</li>
+              ))}
+              {hero.bonus && <li className="pl-gift">🎁 + {lower(hero.bonus)} zadarmo</li>}
+            </ul>
+            <p className="pl-hero__price">{price}</p>
+            <div id="pl-hero-cta">{heroBuy("pl-buy--hero")}</div>
+            {hero.duration && <p className="pl-stock">Trvanie {duration(hero)}</p>}
+            <p className="pl-pay">Apple Pay · Google Pay · karta · bezpečne cez Stripe</p>
+          </TrackView>
         </section>
 
-        <XmasShop
-          hero={hero}
-          packages={packages}
-          values={values}
-          defaultId={(hero ?? packages[0]).id}
-          heroRibbon="Najobľúbenejší darček"
-          heroLead="Čas iba pre ňu"
-          labels={{ packagesSub: "pre ňu, pre seba aj pre neho", valuesSub: "na čokoľvek v salóne" }}
-        />
-
-        <section className="xs-sec" id="ako">
-          <h2>Ako to funguje</h2>
-          <ol className="xs-steps">
-            {steps.map((st) => (
-              <li key={st.title}>
-                <b>{st.title}.</b> {st.text}
-              </li>
-            ))}
-          </ol>
-          <p className="xs-sec__note">Poukážku vymeníme za inú službu.</p>
-        </section>
-
-        <section className="xs-sec">
-          <h2>Čo hovoria klienti</h2>
+        {/* 2. Recenzie */}
+        <section className="pl-sec">
+          <h2>
+            <span className="pl-stars" aria-hidden="true">★★★★★</span> {salon.rating.score} z 5 na Visblee
+          </h2>
           <div className="xs-reviews">
             {reviews.map((r) => (
               <figure key={r.name}>
@@ -142,7 +120,62 @@ export default function Home() {
           </div>
         </section>
 
-        <section className="xs-sec">
+        {/* 3. Ako to funguje */}
+        <section className="pl-sec">
+          <h2>Ako to funguje</h2>
+          <ol className="pl-steps">
+            <li>
+              <span aria-hidden="true">💳</span>Zaplatíte online
+            </li>
+            <li>
+              <span aria-hidden="true">📩</span>PDF poukážka príde hneď do e-mailu
+            </li>
+            <li>
+              <span aria-hidden="true">📅</span>Ona si termín rezervuje sama na Visblee
+            </li>
+          </ol>
+          <p className="pl-swap">
+            <b>Nebude sa jej to hodiť?</b> Poukážku vymeníme za inú službu.
+          </p>
+        </section>
+
+        {/* 4. Druhé tlačidlo */}
+        <section className="pl-sec" data-premium-cta>
+          {heroBuy()}
+        </section>
+
+        {/* 5. Iný rozpočet? */}
+        <section className="pl-sec" id="iny-rozpocet">
+          <h2>Iný rozpočet?</h2>
+          <div className="pl-cards">
+            {budget.map((p) => (
+              <PackageCard key={p.id} p={p} />
+            ))}
+            {values.length > 0 && (
+              <TrackView productId={values[0].id} productName={values[0].name} priceCents={values[0].priceCents} className="pl-card">
+                <h3 className="pl-card__name">Poukážka na sumu</h3>
+                <ValuePick
+                  options={values.map((v) => ({ id: v.id, name: v.name, priceCents: v.priceCents, bonus: v.bonus }))}
+                  defaultId="hodnotova-50"
+                  note="Na akúkoľvek službu alebo produkt v salóne."
+                />
+              </TrackView>
+            )}
+          </div>
+          {more.length > 0 && (
+            <details className="pl-more">
+              <summary>Zobraziť ďalšie balíky</summary>
+              <div className="pl-cards">
+                {more.map((p) => (
+                  <PackageCard key={p.id} p={p} />
+                ))}
+              </div>
+            </details>
+          )}
+        </section>
+
+        {/* 6. FAQ */}
+        <section className="pl-sec">
           <h2>Časté otázky</h2>
           <div className="xs-faq">
             {faqs.map((f) => (
@@ -154,20 +187,27 @@ export default function Home() {
           </div>
         </section>
 
-        <section className="xs-sec xs-contact">
+        {/* 7. Last-minute */}
+        <section className="pl-last" data-premium-cta>
+          <div className="pl-last__in">
+            <h2>Nestihli ste darček? Tento stihnete aj na Štedrý deň ráno.</h2>
+            <p>PDF príde hneď. Vytlačte ho pod stromček alebo pošlite správou.</p>
+            {heroBuy("pl-buy--hero")}
+          </div>
+        </section>
+
+        {/* 8. Pätička */}
+        <section className="pl-sec xs-contact">
           <p className="brand">{salon.fullName}</p>
           <p>
             {salon.address}
             <br />
-            {salon.hours}
+            Po – So 9:00 – 19:00
           </p>
           <a className="btn btn--outline" href={salon.phoneHref}>
             <PhoneIcon />
             {salon.phone}
           </a>
-          <p className="xs-contact__wish">
-            <span className="script">Krásne sviatky</span> vám praje tím Relax Žilina
-          </p>
         </section>
       </main>
 
@@ -176,6 +216,9 @@ export default function Home() {
         <Link href="/ochrana-osobnych-udajov">Ochrana osobných údajov</Link>
         <ConsentSettingsLink />
       </footer>
+
+      {/* 9. Plávajúce tlačidlo */}
+      <StickyBuy watchId="pl-hero-cta" productId={hero.id} productName={hero.name} priceCents={hero.priceCents} label={`Kúpiť ${hero.name} – ${price}`} />
     </div>
   );
 }

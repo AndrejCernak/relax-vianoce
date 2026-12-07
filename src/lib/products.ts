@@ -1,5 +1,5 @@
 // Katalóg darčekov. Ceny sú v centoch a vychádzajú z cenníka na Visblee (november 2026).
-// Cena balíka = súčet služieb zaokrúhlený nadol, bez komunikovanej zľavy.
+// Cena balíka = súčet služieb zaokrúhlený nadol, bez komunikovanej zľavy. Vianočné ceny upravil klient 7. 12. 2026.
 
 export type Group = "pre-nu" | "pre-seba" | "pre-neho" | "hodnotova" | "novy-rok" | "black-friday";
 
@@ -31,7 +31,7 @@ export type Product = {
 
 export const groups: { id: Group; title: string; intro: string }[] = [
   { id: "pre-nu", title: "Pre ňu", intro: "Pre manželku, mamu, sestru či kamarátku. Hodina alebo dve, keď nemusí nič." },
-  { id: "pre-seba", title: "Pre seba pred sviatkami", intro: "Na vianočné večierky a fotky pri stromčeku. Termín si rezervujete do 23. 12." },
+  { id: "pre-seba", title: "Pre seba pred sviatkami", intro: "Na vianočné večierky a fotky pri stromčeku. Termín si ideálne rezervujete do 22. 12." },
   { id: "pre-neho", title: "Pre neho", intro: "Darček pre muža, ktorý nie sú ponožky ani parfum." },
   { id: "hodnotova", title: "Hodnotová poukážka", intro: "Keď neviete, čo vybrať. Uplatní sa na čokoľvek v salóne." },
   { id: "novy-rok", title: "Nový rok, nové telo", intro: "Kúpite teraz, začnete v januári. S meraním na začiatku aj na konci." },
@@ -42,13 +42,13 @@ export const products: Product[] = [
     id: "vianocny-ritual",
     group: "pre-nu",
     name: "Vianočná krása",
-    priceCents: 8900,
+    priceCents: 7500,
     includes: [
       "Kolagénové ošetrenie pleti SYIS",
       "Relaxačná masáž tváre, krku a dekoltu",
       "Úprava a farbenie obočia a farbenie mihalníc",
     ],
-    duration: "približne 2 h 30 min",
+    duration: "približne 1 h 30 min",
     bonus: "Parfum Yodeyma v darčekovom balení",
     featured: true,
   },
@@ -64,17 +64,17 @@ export const products: Product[] = [
     id: "hydratacna-bomba",
     group: "pre-nu",
     name: "Hydratačná bomba na zimu",
-    priceCents: 6900,
+    priceCents: 6500,
     includes: ["Hydratačné ošetrenie s kyselinou hyalurónovou a vitamínom C", "Relaxačná masáž tváre, krku a dekoltu"],
-    duration: "približne 1 h 50 min",
+    duration: "približne 1 h 30 min",
   },
   {
     id: "pohlad-ktory-zastavi",
     group: "pre-nu",
     name: "Pohľad, ktorý zastaví",
-    priceCents: 4900,
+    priceCents: 3900,
     includes: ["Lash lifting", "Úprava a farbenie obočia"],
-    duration: "približne 2 h",
+    duration: "približne 1 h 30 min",
   },
   {
     id: "luxusny-ritual",
@@ -95,19 +95,32 @@ export const products: Product[] = [
     priceCents: 8900,
     includes: ["Liftingové ošetrenie mini HIFU PRO+ s úpravou a farbením obočia", "Lash lifting"],
     duration: "približne 3 h, dá sa rozdeliť na 2 návštevy",
-    note: "Termín si rezervujte vo Visblee najneskôr na 23. 12.",
+    note: "Termín si ideálne rezervujte vo Visblee do 22. 12. Ak to nestihnete, poukážka platí do 31. 3. 2027.",
   },
   {
     id: "pansky-restart",
     group: "pre-neho",
     name: "Pánsky reštart",
-    priceCents: 7500,
+    priceCents: 5500,
     includes: ["Meranie zloženia tela na prístroji InBody", "EMSzero na 1 lokalitu a 30 min lymfodrenáž"],
     duration: "približne 1 h 30 min",
   },
-  { id: "hodnotova-20", group: "hodnotova", name: "Hodnotová poukážka 20 €", priceCents: 2000, includes: ["Na akúkoľvek službu alebo produkt v salóne"] },
-  { id: "hodnotova-50", group: "hodnotova", name: "Hodnotová poukážka 50 €", priceCents: 5000, includes: ["Na akúkoľvek službu alebo produkt v salóne"] },
-  { id: "hodnotova-100", group: "hodnotova", name: "Hodnotová poukážka 100 €", priceCents: 10000, includes: ["Na akúkoľvek službu alebo produkt v salóne"] },
+  {
+    id: "hodnotova-30",
+    group: "hodnotova",
+    name: "Hodnotová poukážka 30 €",
+    priceCents: 3000,
+    includes: ["Na akúkoľvek službu alebo produkt v salóne"],
+    bonus: "Meranie zloženia tela na InBody",
+  },
+  {
+    id: "hodnotova-50",
+    group: "hodnotova",
+    name: "Hodnotová poukážka 50 €",
+    priceCents: 5000,
+    includes: ["Na akúkoľvek službu alebo produkt v salóne"],
+    bonus: "Sprchová pena Treatments",
+  },
   {
     id: "novy-rok-start",
     group: "novy-rok",
@@ -168,7 +181,7 @@ products.push(
   },
 );
 
-export const valueVoucherIds = ["hodnotova-20", "hodnotova-50", "hodnotova-100"];
+export const valueVoucherIds = ["hodnotova-30", "hodnotova-50"];
 
 /** Začiatok (0:00) a koniec (23:59:59) obdobia predaja v ms, čas Europe/Bratislava (v zime +01:00). */
 export function saleWindowMs(from: string, until: string) {
